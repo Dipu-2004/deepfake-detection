@@ -1,0 +1,23 @@
+Ignore model files (too large for GitHub)
+
+*.pth
+*.h5
+*.onnx
+
+Ignore python cache
+
+pycache/
+*.pyc
+
+Ignore virtual environments
+
+venv/
+env/
+
+Ignore Docker build contexts if any
+
+.dockerignore
+
+Ignore system files
+
+.DS_Store

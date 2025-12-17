@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+torch
+librosa
+numpy
+audioread
+tensorflow
+opencv-python-headless
+yt-dlp
+ffmpeg-python

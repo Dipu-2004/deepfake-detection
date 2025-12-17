@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Detection Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            width: 2rem;
+            height: 2rem;
+            animation: spin 1s linear infinite;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex items-center justify-center min-h-screen font-sans p-4">
+
+    <div class="bg-gray-800 rounded-2xl shadow-2xl p-8 max-w-2xl w-full">
+        
+        <h1 class="text-3xl font-bold text-center mb-6 text-white">
+            Deepfake Detection Center
+        </h1>
+        
+        <p class="text-gray-400 text-center mb-8">
+            Enter a public URL (Twitter, YouTube, etc.) to generate a detailed analysis report.
+        </p>
+
+        <!-- Input Section -->
+        <div class="space-y-4">
+            <input 
+                type="text" 
+                id="urlInput"
+                placeholder="https://youtu.be/..." 
+                class="w-full p-4 bg-gray-700 rounded-lg border-2 border-gray-600 focus:border-blue-500 focus:ring-0 focus:outline-none text-white placeholder-gray-500"
+            >
+            <button 
+                id="analyzeButton" 
+                class="w-full p-4 bg-blue-600 text-white rounded-lg font-semibold text-lg hover:bg-blue-700 active:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-colors"
+            >
+                Analyze
+            </button>
+        </div>
+
+        <!-- Loader -->
+        <div id="loader" class="hidden flex-col items-center justify-center my-8">
+            <div class="spinner"></div>
+            <p class="mt-4 text-gray-400">Analyzing media... this may take a moment.</p>
+        </div>
+
+        <!-- NEW: Detailed Report Section -->
+        <div id="reportArea" class="hidden mt-8">
+            <h2 class="text-2xl font-semibold text-center text-white mb-6">Analysis Report</h2>
+
+            <!-- Overall Assessment -->
+            <div class="bg-gray-700 rounded-lg p-6 mb-6">
+                <h3 class="text-lg font-semibold text-gray-300 mb-2">Overall Assessment</h3>
+                <p id="reportAssessment" class="text-3xl font-bold"></p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Source Details -->
+                <div class="bg-gray-700 p-6 rounded-lg">
+                    <h3 class="text-lg font-semibold mb-4 text-white">Source Details</h3>
+                    <div class="space-y-3" id="reportMetadata">
+                        <!-- JS will inject content here -->
+                    </div>
+                </div>
+
+                <!-- Modality Analysis -->
+                <div class="space-y-6">
+                    <!-- Audio Analysis -->
+                    <div class="bg-gray-700 p-6 rounded-lg" id="reportAudio">
+                        <!-- JS will inject content here -->
+                    </div>
+                    <!-- Video Analysis -->
+                    <div class="bg-gray-700 p-6 rounded-lg" id="reportVideo">
+                        <!-- JS will inject content here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error Result -->
+            <div id="errorResult" class="hidden bg-red-900 p-6 rounded-lg mt-6">
+                <!-- Error content -->
+            </div>
+        </div>
+        <!-- End of Report Section -->
+
+    </div>
+
+    <script>
+        const urlInput = document.getElementById('urlInput');
+        const analyzeButton = document.getElementById('analyzeButton');
+        const loader = document.getElementById('loader');
+        const reportArea = document.getElementById('reportArea');
+        const errorResult = document.getElementById('errorResult');
+        const reportAssessment = document.getElementById('reportAssessment');
+        const reportMetadata = document.getElementById('reportMetadata');
+        const reportAudio = document.getElementById('reportAudio');
+        const reportVideo = document.getElementById('reportVideo');
+
+        const API_ENDPOINT = 'http://localhost:8000/analyze';
+
+        analyzeButton.addEventListener('click', analyzeUrl);
+        urlInput.addEventListener('keypress', (e) => e.key === 'Enter' && analyzeUrl());
+
+        async function analyzeUrl() {
+            const url = urlInput.value;
+            if (!url) {
+                alert('Please enter a URL');
+                return;
+            }
+
+            // 1. Set UI to loading state
+            loader.classList.remove('hidden');
+            loader.classList.add('flex');
+            reportArea.classList.add('hidden');
+            errorResult.classList.add('hidden');
+            analyzeButton.disabled = true;
+            analyzeButton.innerText = 'Analyzing...';
+
+            try {
+                // 2. Make the API request
+                const response = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url }),
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.detail || 'Analysis failed with an unknown error.');
+                }
+
+                const data = await response.json();
+                
+                // 3. Display the results
+                displayReport(data);
+
+            } catch (error) {
+                displayError(error.message);
+            } finally {
+                // 5. Reset UI from loading state
+                loader.classList.add('hidden');
+                loader.classList.remove('flex');
+                analyzeButton.disabled = false;
+                analyzeButton.innerText = 'Analyze';
+            }
+        }
+
+        function displayReport(data) {
+            reportArea.classList.remove('hidden');
+
+            // 1. Fill Overall Assessment
+            reportAssessment.innerText = data.overall_assessment || 'Inconclusive';
+            reportAssessment.className = `text-3xl font-bold ${data.assessment_color || 'text-yellow-400'}`;
+
+            // 2. Fill Metadata
+            reportMetadata.innerHTML = formatMetadata(data.metadata);
+
+            // 3. Fill Audio Analysis
+            reportAudio.innerHTML = formatModality(
+                'Audio Analysis', 
+                'M0 7a3 3 0 013-3h1a3 3 0 013 3v7a3 3 0 01-3 3H3a3 3 0 01-3-3V7zM14 4a1 1 0 011 1v10a1 1 0 01-1 1h-1a1 1 0 01-1-1V5a1 1 0 011-1h1zM10 5a1 1 0 011 1v8a1 1 0 01-1 1H9a1 1 0 01-1-1V6a1 1 0 011-1h1z',
+                data.audio_analysis
+            );
+
+            // 4. Fill Video Analysis
+            reportVideo.innerHTML = formatModality(
+                'Video Analysis',
+                'M15 10l-4 4-4-4m4 4V3m-7 4h14a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2h3z',
+                data.video_analysis
+            );
+        }
+
+        function displayError(message) {
+            reportArea.classList.remove('hidden');
+            errorResult.classList.remove('hidden');
+            errorResult.innerHTML = `
+                <h3 class="text-lg font-semibold mb-2 text-red-200">Error</h3>
+                <p class="text-red-300">${message}</p>
+            `;
+            // Hide the normal result cards
+            reportMetadata.innerHTML = '';
+            reportAudio.innerHTML = '';
+            reportVideo.innerHTML = '';
+            reportAssessment.innerText = 'Failed';
+            reportAssessment.className = 'text-3xl font-bold text-red-500';
+        }
+        
+        function formatMetadata(meta) {
+            if (meta.error) {
+                return `<p class="text-red-400">Error loading metadata.</p>`;
+            }
+            return `
+                <div class_="text-sm">
+                    <p class="text-gray-400">Title</p>
+                    <p class="text-white font-medium mb-2">${meta.title}</p>
+                    <p class="text-gray-400">Uploader</p>
+                    <p class="text-white font-medium mb-2">${meta.uploader}</p>
+                    <p class="text-gray-400">Upload Date</p>
+                    <p class="text-white font-medium mb-2">${meta.upload_date}</p>
+                    <p class="text-gray-400">Duration</p>
+                    <p class="text-white font-medium">${meta.duration}</p>
+                </div>
+            `;
+        }
+
+        function formatModality(title, svgPath, analysis) {
+            let content = '';
+            if (analysis.error) {
+                content = `<p class="text-red-400 font-medium">Error: ${analysis.error}</p>`;
+            } else {
+                const isFake = analysis.result.includes('Fake');
+                const colorClass = isFake ? 'text-red-400' : 'text-green-400';
+                const confidenceColor = isFake ? 'text-red-300' : 'text-green-300';
+                content = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-2xl font-bold ${colorClass}">
+                            ${analysis.result}
+                        </span>
+                        <span class="text-lg font-medium ${confidenceColor}">
+                            ${analysis.confidence}
+                        </span>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="flex items-center mb-4">
+                    <svg class="w-6 h-6 text-gray-400 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${svgPath}"></path>
+                    </svg>
+                    <h3 class="text-lg font-semibold text-white">${title}</h3>
+                </div>
+                ${content}
+            `;
+        }
+    </script>
+</body>
+</html>
